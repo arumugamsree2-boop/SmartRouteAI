@@ -1,0 +1,251 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+<title>SmartRoute AI</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  margin: 0;
+  font-family: 'Segoe UI';
+  background: linear-gradient(to right, #141e30, #243b55);
+  color: white;
+}
+
+.screen { display:none; animation: fadeIn 1s; }
+@keyframes fadeIn { from{opacity:0;} to{opacity:1;} }
+
+.login { text-align:center; padding-top:100px; }
+
+input, select {
+  padding:10px;
+  margin:10px;
+  width:80%;
+  border-radius:8px;
+  border:none;
+}
+
+button {
+  padding:12px;
+  width:85%;
+  margin-top:10px;
+  border-radius:10px;
+  border:none;
+  background:#00c6ff;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+.container {
+  max-width:420px;
+  margin:auto;
+  padding:15px;
+}
+
+.card {
+  background:rgba(255,255,255,0.1);
+  padding:15px;
+  margin:10px 0;
+  border-radius:12px;
+}
+
+#chatbox {
+  min-height:200px;
+  max-height:300px;
+  overflow-y:auto;
+  background:white;
+  color:black;
+  padding:10px;
+  border-radius:10px;
+}
+
+.user-msg { color: #0077ff; margin:5px 0; }
+.ai-msg { color: #ff7700; margin:5px 0; }
+
+#notification {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  background: #00c6ff;
+  color: #fff;
+  padding: 10px 15px;
+  border-radius: 8px;
+  display: none;
+}
+
+iframe { border-radius:10px; margin-top:10px; }
+</style>
+</head>
+
+<body>
+
+<!-- 🔐 LOGIN -->
+<div id="loginScreen" class="screen login" style="display:block;">
+<h2>Login</h2>
+<input id="user" placeholder="Username">
+<input id="pass" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<p id="error"></p>
+</div>
+
+<!-- 📱 APP -->
+<div id="appScreen" class="screen">
+
+<div class="container">
+
+<div class="card">
+<h3>Product</h3>
+<input id="product">
+</div>
+
+<div class="card">
+<h3>District</h3>
+<select id="district">
+<option>Chennai</option>
+<option>Coimbatore</option>
+<option>Madurai</option>
+<option>Tiruchirappalli</option>
+<option>Salem</option>
+<option>Erode</option>
+<option>Tirunelveli</option>
+<option>Thanjavur</option>
+<option>Vellore</option>
+<option>Theni</option>
+<option>Kanchipuram</option>
+<option>Namakkal</option>
+<option>Karur</option>
+<option>Dharmapuri</option>
+<option>Sivagangai</option>
+<option>Ramanathapuram</option>
+<option>Virudhunagar</option>
+<option>Krishnagiri</option>
+<option>Nagapattinam</option>
+<option>Thiruvarur</option>
+<option>Cuddalore</option>
+<option>Pudukkottai</option>
+<option>Perambalur</option>
+<option>Tiruppur</option>
+<option>Kanyakumari</option>
+<option>Nilgiris</option>
+<option>Thiruvallur</option>
+<option>Thiruvannamalai</option>
+<option>Karuppur</option>
+</select>
+</div>
+
+<div class="card">
+<h3>Time</h3>
+<select id="time">
+<option>Morning</option>
+<option>Afternoon</option>
+<option>Evening</option>
+<option>Night</option>
+</select>
+</div>
+
+<button onclick="suggest()">Get Smart Suggestion</button>
+
+<div class="card">
+<h3>📊 Sales Chart</h3>
+<canvas id="chart"></canvas>
+</div>
+
+<div class="card">
+<h3>🗺 Map</h3>
+<iframe id="map" width="100%" height="200"
+src="https://maps.google.com/maps?q=Chennai&output=embed"></iframe>
+</div>
+
+<div class="card">
+<h3>🤖 AI Chat</h3>
+<div id="chatbox"></div>
+</div>
+
+</div>
+</div>
+
+<div id="notification"></div>
+<audio id="sound" src="https://www.soundjay.com/buttons/sounds/button-09.mp3"></audio>
+
+<script>
+// 🔐 LOGIN
+function login(){
+  let u = user.value;
+  let p = pass.value;
+
+  if(u=="Minion" && p=="Minion@123"){
+    loginScreen.style.display="none";
+    appScreen.style.display="block";
+  }else{
+    error.innerText="❌ Wrong Login";
+  }
+}
+
+// 📍 DISTRICT DATA
+const defaultPlaces = ["Main Market", "Town Center", "Bus Stand", "Temple Area"];
+const data = {
+  Chennai: { Morning:["T Nagar","Mylapore"], Afternoon:["OMR","Guindy"], Evening:["Marina Beach","Velachery"], Night:["Tambaram","Anna Nagar"] },
+  Namakkal: { Morning:["Namakkal Bus Stand","Rasipuram"], Afternoon:["Namakkal Rock Fort","Tiruchengode"], Evening:["Anjaneyar Temple"], Night:["Namakkal Town"] },
+  Karur: { Morning:["Karur Market","Vangal"], Afternoon:["Karur Bus Stand"], Evening:["Pasupathieswarar Temple"], Night:["Kulithalai"] }
+};
+const allDistricts = ["Coimbatore","Madurai","Tiruchirappalli","Salem","Erode","Tirunelveli","Thanjavur","Vellore","Theni","Kanchipuram","Dharmapuri","Sivagangai","Ramanathapuram","Virudhunagar","Krishnagiri","Nagapattinam","Thiruvarur","Cuddalore","Pudukkottai","Perambalur","Tiruppur","Kanyakumari","Nilgiris","Thiruvallur","Thiruvannamalai","Karuppur"];
+allDistricts.forEach(d => {
+  if(!data[d]) data[d] = { Morning: defaultPlaces, Afternoon: defaultPlaces, Evening: defaultPlaces, Night: defaultPlaces };
+});
+
+// 📊 CHART INIT
+let chart;
+window.onload = function(){
+  const ctx = document.getElementById("chart").getContext('2d');
+  chart = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: ["Morning","Afternoon","Evening","Night"], datasets: [{ label: "Sales", data: [20,30,50,15], backgroundColor: '#00c6ff' }] },
+    options: { responsive: true }
+  });
+};
+
+// 🤖 SUGGESTION
+function suggest(){
+  let product = document.getElementById("product").value;
+  let district = document.getElementById("district").value;
+  let time = document.getElementById("time").value;
+
+  if(product=="") { alert("Please enter a product"); return; }
+
+  let list = data[district][time];
+  let place = list[Math.floor(Math.random()*list.length)];
+
+  let box = document.getElementById("chatbox");
+  box.innerHTML += `<p class="user-msg">👤: Sell ${product} in ${district} (${time})</p>`;
+  box.scrollTop = box.scrollHeight;
+
+  setTimeout(() => {
+    box.innerHTML += `<p class="ai-msg">🤖 Smart AI:</p>
+      <p class="ai-msg">📦 Product: <b>${product}</b></p>
+      <p class="ai-msg">📍 Location: <b>${place}</b></p>
+      <p class="ai-msg">📊 Demand: High</p><hr>`;
+    box.scrollTop = box.scrollHeight;
+  }, 500);
+
+  // Map update
+  document.getElementById("map").src = "https://maps.google.com/maps?q=" + encodeURIComponent(place) + "&z=15&output=embed";
+
+  // Sound & Notification
+  document.getElementById("sound").play();
+  const notif = document.getElementById("notification");
+  notif.innerText = "🔥 Smart Suggestion Ready!";
+  notif.style.display = "block";
+  setTimeout(()=>{ notif.style.display = "none"; }, 2000);
+
+  // Chart update
+  let salesData = [0,0,0,0];
+  const times = ["Morning","Afternoon","Evening","Night"];
+  const timeIndex = times.indexOf(time);
+  salesData[timeIndex] = Math.floor(Math.random()*50)+10;
+  chart.data.datasets[0].data = salesData;
+  chart.update();
+}
+</script>
+
+</body>
+</html>
